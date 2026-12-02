@@ -1,9 +1,28 @@
 import { isoToBerlinLocal, type FollowUpTask } from "./follow-ups";
 import { CALENDAR_START_HOUR } from "./calendar-hours";
 
-export const CALENDAR_HOUR_HEIGHT = 120;
-export const CALENDAR_EVENT_MIN_HEIGHT = 172;
-export const CALENDAR_DAY_MIN_WIDTH = 220;
+export const CALENDAR_HOUR_HEIGHT = 44;
+export const CALENDAR_EVENT_MIN_HEIGHT = 68;
+export const CALENDAR_DAY_MIN_WIDTH = 128;
+
+// Reserve the wrapped text height at the narrowest lane, including whole words.
+// A wider viewport can add space; every lane retains this minimum width.
+function textLines(text: string) {
+  const capacity = 15;
+  let lines = 1;
+  let used = 0;
+  for (const word of text.split(/\s+/)) {
+    const length = Array.from(word).length;
+    if (used && used + 1 + length > capacity) {
+      lines++;
+      used = 0;
+    }
+    const total = used + (used ? 1 : 0) + length;
+    lines += Math.max(0, Math.ceil(total / capacity) - 1);
+    used = total ? ((total - 1) % capacity) + 1 : 0;
+  }
+  return lines;
+}
 
 /** Keep the shared time axis fixed; cards never push later hours down. */
 export function layoutCalendarDay(tasks: FollowUpTask[]) {
@@ -19,10 +38,10 @@ export function layoutCalendarDay(tasks: FollowUpTask[]) {
         ((start - CALENDAR_START_HOUR * 60) * CALENDAR_HOUR_HEIGHT) / 60;
       const height = Math.max(
         CALENDAR_EVENT_MIN_HEIGHT,
-        116 +
-          (Math.ceil(task.customer_name.length / 24) +
-            Math.ceil(task.offer_subject.length / 24)) *
-            18,
+        32 +
+          (textLines(task.customer_name) + textLines(task.offer_subject)) * 14 +
+          (task.outcome_status ? 42 : 0) +
+          (task.status !== "pending" ? 16 : 0),
         ((end - start) * CALENDAR_HOUR_HEIGHT) / 60,
       );
       return { task, top, height, lane: 0, lanes: 1 };

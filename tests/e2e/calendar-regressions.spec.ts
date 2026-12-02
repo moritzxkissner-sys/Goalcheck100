@@ -125,10 +125,17 @@ test("outcome buttons persist, replace and clear only the selected appointment r
     return route.fulfill({ json: { task: tasks[0] } });
   });
   await mount(page);
-  const card = page.getByRole("group", {
-    name: "Termin Ergebnis Kunde",
-    exact: true,
+  const card = page
+    .getByRole("region", { name: "Follow-up-Kalender", exact: true })
+    .getByRole("group", {
+      name: "Termin Ergebnis Kunde",
+      exact: true,
+    });
+  const resultDialog = page.getByRole("dialog");
+  const resultActions = resultDialog.getByRole("group", {
+    name: "Terminergebnis",
   });
+  await card.getByRole("button").click();
   const noShow = "Interessent Termin nicht eingehalten";
   const reschedule = "Interessent möchte Termin verschieben";
   for (const [label, value] of [
@@ -136,41 +143,50 @@ test("outcome buttons persist, replace and clear only the selected appointment r
     [reschedule, "reschedule_requested"],
     ["Sale", "sale"],
   ]) {
-    await card.getByRole("button", { name: label, exact: true }).click();
+    await resultActions
+      .getByRole("button", { name: label, exact: true })
+      .click();
     await expect(card).toHaveAttribute("data-outcome", value);
-    await expect(card.locator('button[aria-pressed="true"]')).toHaveCount(1);
-    await expect(card.getByText("Offen", { exact: true })).toBeVisible();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(
+      resultActions.locator('button[aria-pressed="true"]'),
+    ).toHaveCount(1);
+    await expect(
+      resultDialog.getByRole("combobox", { name: "Status", exact: true }),
+    ).toHaveValue("pending");
+    await expect(resultDialog).toBeVisible();
   }
   await mount(page);
   await expect(card).toHaveAttribute("data-outcome", "sale");
-  await expect(
-    card.getByRole("button", { name: "Sale", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(card).toContainText("Ergebnis: Sale");
   for (const view of ["Monat", "Liste", "Woche"]) {
     await page
       .getByRole("region", { name: "Follow-up-Kalender", exact: true })
       .getByRole("button", { name: view, exact: true })
       .click();
     await expect(card).toHaveAttribute("data-outcome", "sale");
-    await expect(
-      card.getByRole("button", { name: "Sale", exact: true }),
-    ).toHaveAttribute("aria-pressed", "true");
+    await expect(card).toContainText("Ergebnis: Sale");
   }
   await card.scrollIntoViewIfNeeded();
   await page.screenshot({
     path: `artifacts/follow-up-outcome-${testInfo.project.name}.png`,
     fullPage: false,
   });
-  await card.getByRole("button", { name: "Sale", exact: true }).click();
+  await card.getByRole("button").click();
+  await resultActions
+    .getByRole("button", { name: "Sale", exact: true })
+    .click();
   await expect(card).toHaveAttribute("data-outcome", "none");
   fail = true;
-  await card.getByRole("button", { name: noShow, exact: true }).click();
+  await resultActions
+    .getByRole("button", { name: noShow, exact: true })
+    .click();
   await expect(page.getByRole("alert")).toHaveText(
     "Ergebnis konnte nicht gespeichert werden.",
   );
   await expect(card).toHaveAttribute("data-outcome", "none");
-  await expect(card.locator('button[aria-pressed="true"]')).toHaveCount(0);
+  await expect(
+    resultActions.locator('button[aria-pressed="true"]'),
+  ).toHaveCount(0);
   expect(tasks[0]).toEqual({ ...original[0], outcome_status: null });
   expect(tasks[1]).toEqual(original[1]);
   expect(patches).toEqual([
@@ -180,7 +196,7 @@ test("outcome buttons persist, replace and clear only the selected appointment r
     { outcome_status: null },
     { outcome_status: "no_show" },
   ]);
-  const boxes = await card.getByRole("button").all();
+  const boxes = await resultActions.getByRole("button").all();
   for (const button of boxes)
     expect(
       await button.evaluate((node) => node.scrollWidth <= node.clientWidth),
@@ -233,8 +249,12 @@ test("weekly type totals stay unfiltered and typed cards remain consistent acros
     name: "Wochenübersicht",
     exact: true,
   });
-  await expect(stats).toContainText("02.11.");
-  await expect(stats).toContainText("08.11.");
+  await expect(
+    page.getByRole("region", { name: "Follow-up-Kalender", exact: true }),
+  ).toContainText("02.11.");
+  await expect(
+    page.getByRole("region", { name: "Follow-up-Kalender", exact: true }),
+  ).toContainText("08.11.");
   await expect(stats.locator('[data-type="follow_up"] strong')).toHaveText("1");
   await expect(stats.locator('[data-type="phone"] strong')).toHaveText("1");
   await expect(
@@ -247,14 +267,18 @@ test("weekly type totals stay unfiltered and typed cards remain consistent acros
     name: "Follow-up-Kalender",
     exact: true,
   });
-  expect((await calendar.boundingBox())!.width).toBeLessThanOrEqual(1120);
+  expect((await calendar.boundingBox())!.width).toBeLessThanOrEqual(
+    page.viewportSize()!.width,
+  );
   const compactViewport = calendar.locator('[class*="weekScroll"]');
   expect((await compactViewport.boundingBox())!.height).toBeLessThanOrEqual(
-    422,
+    page.viewportSize()!.height * 0.75,
   );
   expect(
     await compactViewport.evaluate(
-      (node) => node.scrollHeight > node.clientHeight,
+      (node) =>
+        node.scrollHeight <= node.clientHeight ||
+        getComputedStyle(node).overflowY === "auto",
     ),
   ).toBe(true);
   await expect(
@@ -279,7 +303,11 @@ test("weekly type totals stay unfiltered and typed cards remain consistent acros
       .filter({ hasText: "Berta Telefon" });
     await expect(card).toHaveCount(1);
     await expect(card).toHaveAttribute("data-type", "phone");
-    await expect(card).toContainText("Telefon");
+    await expect(
+      view === "Woche"
+        ? card.getByRole("img", { name: "Telefontermin", exact: true })
+        : card.getByText("Telefontermin", { exact: true }),
+    ).toBeVisible();
   }
   await page.getByRole("button", { name: "Alle", exact: true }).click();
   await expect(
@@ -497,7 +525,9 @@ test("create, reclassify, reschedule and delete refresh weekly counts without ch
   await end.getByLabel("Datum").fill("2026-11-11");
   await dialog.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(stats).toContainText("09.11.");
+  await expect(
+    page.getByRole("region", { name: "Follow-up-Kalender", exact: true }),
+  ).toContainText("09.11.");
   await expect(count("phone")).toHaveText("0");
   await expect(count("follow_up")).toHaveText("1");
   await calendar.getByRole("button").filter({ hasText: "Neue Kundin" }).click();

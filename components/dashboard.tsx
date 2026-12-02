@@ -1227,7 +1227,7 @@ export default function Dashboard({
                 ownerEmail={data.email}
                 demo={demo}
               />
-              <FollowUpCalendar demo={demo} />
+              <FollowUpCalendar demo={demo} ownerName={data.name} />
             </>
           )}
           {view === "underwriting" && (

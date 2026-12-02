@@ -2,12 +2,12 @@
   display: grid;
   gap: 10px;
   width: 100%;
-  max-width: 1120px;
+  max-width: 1440px;
   min-width: 0;
   color: #f4f7ff;
 }
 .weekSummary {
-  padding: 12px 14px;
+  padding: 8px 12px;
   border: 1px solid rgba(116, 151, 203, 0.18);
   border-radius: 16px;
   background: #0d1b2d;
@@ -25,7 +25,7 @@
   font-size: 12px;
 }
 .weekSummary p {
-  margin: 12px 0 0;
+  margin: 6px 0 0;
 }
 .statCards {
   display: grid;
@@ -35,7 +35,7 @@
 .statCard {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   border: 1px solid #35465b;
   border-radius: 12px;
   padding: 8px 10px;
@@ -44,12 +44,12 @@
 }
 .statCard strong {
   display: block;
-  font-size: 21px;
+  font-size: 18px;
   line-height: 1.2;
 }
 .statCard span {
   display: block;
-  margin-top: 4px;
+  margin-top: 0;
   font-size: 12px;
 }
 .statCard[data-type="follow_up"] {
@@ -275,13 +275,13 @@
 }
 .weekScroll {
   overflow: auto;
-  max-height: min(52vh, 420px);
+  max-height: min(70vh, 700px);
   overscroll-behavior: contain;
 }
 .weekGrid {
-  min-width: 1602px;
+  min-width: 944px;
   display: grid;
-  grid-template-columns: 62px repeat(7, minmax(220px, 1fr));
+  grid-template-columns: 48px repeat(7, minmax(128px, 1fr));
   align-items: stretch;
 }
 .corner,
@@ -289,8 +289,8 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  min-height: 48px;
-  padding: 8px 6px;
+  min-height: 40px;
+  padding: 5px 4px;
   background: #0d1b2d;
   color: #e5edfa;
   border: 0;
@@ -326,7 +326,7 @@
 }
 .timeLabel {
   background: #0d1b2d;
-  padding: 10px 7px;
+  padding: 3px 4px;
   color: #92a9c8;
   font-size: 11px;
   border-right: 1px solid rgba(116, 151, 203, 0.16);
@@ -345,20 +345,20 @@
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  gap: 3px;
+  gap: 2px;
   width: 100%;
   min-width: 0;
-  min-height: 90px;
+  min-height: 0;
   text-align: left;
-  padding: 7px;
+  padding: 5px;
   border: 1px solid #61748d;
   border-left: 3px solid #a2b2c8;
   border-radius: 8px;
   background: #26374c;
   color: #f0f4fa;
   cursor: pointer;
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: 11px;
+  line-height: 14px;
   overflow-wrap: anywhere;
   white-space: normal;
 }
@@ -525,7 +525,7 @@
   outline-offset: 2px;
 }
 .event strong {
-  font-size: 12px;
+  font-size: 11px;
   color: inherit;
 }
 .event span {
@@ -745,7 +745,8 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .statCard {
-    flex-direction: column;
+    flex-direction: row;
+    flex-wrap: wrap;
     align-items: flex-start;
     gap: 3px;
     padding: 8px;
@@ -788,4 +789,98 @@
     grid-column: 2;
     text-align: left;
   }
+}
+
+.greeting h2 {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: -0.035em;
+}
+.greeting p {
+  margin: 3px 0 0;
+  color: #a7b7cf;
+  font-size: 13px;
+}
+.bwsCards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(135px, 1fr));
+  gap: 8px;
+  margin-left: auto;
+}
+.bwsCard {
+  display: grid;
+  gap: 3px;
+  padding: 9px 16px;
+  border: 1px solid #835dd2;
+  border-radius: 12px;
+  background: linear-gradient(120deg, #43206a, #2d184e);
+  color: #e8d8ff;
+}
+.bwsCard span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+.bwsCard svg {
+  flex: none;
+}
+.bwsCard strong {
+  font-size: 22px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.bwsCard[data-kind="realized"] {
+  border-color: #268861;
+  background: linear-gradient(120deg, #144e39, #103627);
+  color: #aff1d2;
+}
+.eventHeading strong {
+  font-size: 10px;
+  white-space: nowrap;
+}
+.event .eventStatus {
+  font-size: 10px;
+  font-weight: 400;
+}
+.form input[readonly] {
+  color: #9eafc6;
+  background: #121e2f;
+}
+@media (max-width: 950px) {
+  .intro {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .bwsCards {
+    margin-left: 0;
+    flex: 1;
+  }
+}
+@media (max-width: 700px) {
+  .intro {
+    gap: 10px;
+  }
+  .bwsCards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bwsCard {
+    padding: 10px 12px;
+  }
+  .bwsCard strong {
+    font-size: 21px;
+  }
+  .weekScroll {
+    max-height: 65vh;
+  }
+  .statCard strong {
+    font-size: 16px;
+  }
+}
+
+.eventHeading > svg {
+  flex: none;
+}
+.eventHeading {
+  column-gap: 4px;
 }
