@@ -41,6 +41,7 @@ export function layoutCalendarDay(tasks: FollowUpTask[]) {
         32 +
           (textLines(task.customer_name) + textLines(task.offer_subject)) * 14 +
           (task.outcome_status ? 42 : 0) +
+          (task.status !== "completed" ? 30 : 0) +
           (task.status !== "pending" ? 16 : 0),
         ((end - start) * CALENDAR_HOUR_HEIGHT) / 60,
       );

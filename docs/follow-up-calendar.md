@@ -67,8 +67,11 @@ Es gibt keine zusätzliche Summenabfrage, gespeicherte Summe oder automatische
 Buchung in `sales_entries`.
 
 Im Bearbeitungsdialog fragt Status „Erledigt“ den tatsächlichen Wert ab und
-schlägt den Angebotswert vor. 0 BWS ist zulässig. Beim Abschluss, bei Änderungen
-eines abgeschlossenen Termins und beim Wiederöffnen bleibt der ursprüngliche
+schlägt den Angebotswert vor. 0 BWS ist zulässig.
+Auf offenen Terminkarten übernimmt „Angebot abgeschlossen“ den ursprünglichen
+Angebotswert direkt als tatsächliche BWS. Desktop: sichtbar bei Hover/Tastaturfokus;
+Touch: direkt sichtbar. Der PATCH enthält nur Status und tatsächliche BWS.
+Beim Abschluss, bei Änderungen eines abgeschlossenen Termins und beim Wiederöffnen bleibt der ursprüngliche
 Angebotswert unverändert. Ein Angebotswert muss deshalb vor dem Abschluss
 gespeichert werden. Nach Wiederöffnung kann er erneut separat bearbeitet werden.
 Wiederöffnen entfernt den tatsächlichen Wert und stellt die möglichen BWS wieder

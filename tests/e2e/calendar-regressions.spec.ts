@@ -135,7 +135,7 @@ test("outcome buttons persist, replace and clear only the selected appointment r
   const resultActions = resultDialog.getByRole("group", {
     name: "Terminergebnis",
   });
-  await card.getByRole("button").click();
+  await card.getByRole("button").first().click();
   const noShow = "Interessent Termin nicht eingehalten";
   const reschedule = "Interessent möchte Termin verschieben";
   for (const [label, value] of [
@@ -171,7 +171,7 @@ test("outcome buttons persist, replace and clear only the selected appointment r
     path: `artifacts/follow-up-outcome-${testInfo.project.name}.png`,
     fullPage: false,
   });
-  await card.getByRole("button").click();
+  await card.getByRole("button").first().click();
   await resultActions
     .getByRole("button", { name: "Sale", exact: true })
     .click();

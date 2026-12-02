@@ -31,6 +31,7 @@ export default function FollowUpOutcomeCard({
   title,
   onClick,
   onOutcome,
+  onComplete,
   disabled,
   pending,
   list = false,
@@ -43,6 +44,7 @@ export default function FollowUpOutcomeCard({
   title?: string;
   onClick: () => void;
   onOutcome: (task: FollowUpTask, outcome: FollowUpOutcome | null) => void;
+  onComplete?: (task: FollowUpTask) => void;
   disabled: boolean;
   pending: boolean;
   list?: boolean;
@@ -68,6 +70,7 @@ export default function FollowUpOutcomeCard({
           className={className}
           title={title}
           onClick={onClick}
+          disabled={pending}
         >
           {children}
           {result && (
@@ -75,6 +78,17 @@ export default function FollowUpOutcomeCard({
               Ergebnis: {result.name}
             </small>
           )}
+        </button>
+      )}
+      {!actionsOnly && onComplete && task.status !== "completed" && (
+        <button
+          type="button"
+          className={styles.quickComplete}
+          disabled={disabled || pending}
+          title={`${new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 }).format(task.offer_bws ?? 0)} BWS als umgesetzt übernehmen`}
+          onClick={() => onComplete(task)}
+        >
+          {pending ? "Wird abgeschlossen …" : "Angebot abgeschlossen"}
         </button>
       )}
       {actionsOnly && (

@@ -117,6 +117,87 @@ async function totals(page: Page, possible: string, realized: string) {
   await expect(page.getByTestId("calendar-realized-bws")).toHaveText(realized);
 }
 
+test("card completion transfers offer BWS once with a minimal payload", async ({
+  page,
+}, testInfo) => {
+  const mock = await fixture(page, [
+    appointment("Zielkundin", 1500),
+    appointment("Andere Kundin", 3500),
+  ]);
+  await totals(page, "5.000,00", "0,00");
+  const card = page.getByRole("group", {
+    name: "Termin Zielkundin",
+    exact: true,
+  });
+  const complete = card.getByRole("button", {
+    name: "Angebot abgeschlossen",
+    exact: true,
+  });
+  await card.scrollIntoViewIfNeeded();
+  if (testInfo.project.name === "desktop") {
+    await expect(complete).toHaveCSS("opacity", "0");
+    await complete.focus();
+    await expect(complete).toHaveCSS("opacity", "1");
+    await card.hover();
+  }
+  await expect(complete).toHaveCSS("opacity", "1");
+  await page.screenshot({
+    path: `artifacts/calendar-quick-complete-${testInfo.project.name}.png`,
+  });
+  await expect(complete).toHaveCSS("opacity", "1");
+  await complete.click();
+  await totals(page, "3.500,00", "1.500,00");
+  expect(mock.patches).toEqual([{ status: "completed", realized_bws: 1500 }]);
+  expect(mock.tasks()[0]).toMatchObject({
+    offer_bws: 1500,
+    realized_bws: 1500,
+    status: "completed",
+  });
+  await expect(
+    card.getByRole("button", { name: "Angebot abgeschlossen", exact: true }),
+  ).toHaveCount(0);
+  await mock.mount();
+  await totals(page, "3.500,00", "1.500,00");
+});
+
+test("failed quick completion preserves task and can retry a zero-value offer", async ({
+  page,
+}) => {
+  const mock = await fixture(page, [appointment("Zielkundin", null)]);
+  await totals(page, "0,00", "0,00");
+  const fail = async (route: import("@playwright/test").Route) =>
+    route.fulfill({ status: 403, json: { error: "Abschluss nicht erlaubt." } });
+  await page.route("**/api/follow-ups/Zielkundin", fail);
+  const card = page.getByRole("group", {
+    name: "Termin Zielkundin",
+    exact: true,
+  });
+  const complete = card.getByRole("button", {
+    name: "Angebot abgeschlossen",
+    exact: true,
+  });
+  await complete.focus();
+  await complete.click();
+  await expect(
+    page.getByText("Abschluss nicht erlaubt.", { exact: true }),
+  ).toBeVisible();
+  expect(mock.tasks()[0]).toMatchObject({
+    status: "pending",
+    offer_bws: null,
+    realized_bws: null,
+  });
+  await expect(complete).toBeEnabled();
+  await page.unroute("**/api/follow-ups/Zielkundin", fail);
+  await complete.click();
+  await totals(page, "0,00", "0,00");
+  expect(mock.patches).toEqual([{ status: "completed", realized_bws: 0 }]);
+  expect(mock.tasks()[0]).toMatchObject({
+    status: "completed",
+    offer_bws: null,
+    realized_bws: 0,
+  });
+});
+
 for (const amount of [1500, 1200, 0]) {
   test(`1500 offer completed with ${amount} persists once and reopening restores 5000 potential`, async ({
     page,
