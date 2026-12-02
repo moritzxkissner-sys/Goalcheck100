@@ -398,6 +398,37 @@
   border-radius: 7px 7px 0 0;
   flex: 1;
 }
+.quickComplete {
+  flex: none;
+  min-height: 26px;
+  margin: 0 3px 3px;
+  padding: 3px;
+  border: 1px solid #7ae2b0;
+  border-radius: 5px;
+  background: #e0ffed;
+  color: #093d28;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 12px;
+  cursor: pointer;
+}
+.quickComplete:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+@media (hover: hover) and (pointer: fine) {
+  .quickComplete {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .outcomeCard:hover > .quickComplete,
+  .outcomeListCard:hover > .quickComplete,
+  .outcomeCard:focus-within > .quickComplete,
+  .outcomeListCard:focus-within > .quickComplete {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
 .outcomeFooter {
   padding: 2px 5px 5px;
 }

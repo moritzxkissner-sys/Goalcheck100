@@ -461,6 +461,52 @@ export default function FollowUpCalendar({
     }
   }
 
+  async function completeOffer(task: FollowUpTask) {
+    if (
+      demo ||
+      loading ||
+      busy ||
+      outcomeRequest.current ||
+      task.status === "completed"
+    )
+      return;
+    const realized = parseBwsInput(task.offer_bws ?? 0);
+    if (realized == null) {
+      setError("Bitte zuerst den Angebotswert im Termin prüfen.");
+      return;
+    }
+    outcomeRequest.current = true;
+    setOutcomePending(task.id);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`/api/follow-ups/${task.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "completed", realized_bws: realized }),
+      });
+      const body = await response.json();
+      if (!response.ok)
+        throw new Error(
+          body.error ?? "Angebot konnte nicht abgeschlossen werden.",
+        );
+      setTasks((current) =>
+        current.map((item) => (item.id === task.id ? body.task : item)),
+      );
+      setRevision((value) => value + 1);
+      setNotice("Angebot abgeschlossen. BWS umgesetzt wurde aktualisiert.");
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Angebot konnte nicht abgeschlossen werden.",
+      );
+    } finally {
+      outcomeRequest.current = false;
+      setOutcomePending(null);
+    }
+  }
+
   async function changeOutcome(
     task: FollowUpTask,
     outcome: FollowUpOutcome | null,
@@ -751,6 +797,7 @@ export default function FollowUpCalendar({
                           key={task.id}
                           task={task}
                           onOutcome={changeOutcome}
+                          onComplete={completeOffer}
                           disabled={
                             demo || loading || busy || outcomePending !== null
                           }
@@ -824,6 +871,7 @@ export default function FollowUpCalendar({
                     <FollowUpOutcomeCard
                       task={task}
                       onOutcome={changeOutcome}
+                      onComplete={completeOffer}
                       disabled={
                         demo || loading || busy || outcomePending !== null
                       }
@@ -865,6 +913,7 @@ export default function FollowUpCalendar({
                   <FollowUpOutcomeCard
                     task={task}
                     onOutcome={changeOutcome}
+                    onComplete={completeOffer}
                     disabled={
                       demo || loading || busy || outcomePending !== null
                     }
@@ -899,6 +948,7 @@ export default function FollowUpCalendar({
                 <FollowUpOutcomeCard
                   task={task}
                   onOutcome={changeOutcome}
+                  onComplete={completeOffer}
                   disabled={demo || loading || busy || outcomePending !== null}
                   pending={outcomePending === task.id}
                   list
@@ -1172,6 +1222,7 @@ export default function FollowUpCalendar({
                     className=""
                     onClick={() => {}}
                     onOutcome={changeOutcome}
+                    onComplete={completeOffer}
                     disabled={
                       demo || loading || busy || outcomePending !== null
                     }
