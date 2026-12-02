@@ -1,3 +1,5 @@
+import { parseBwsInput } from "./follow-up-bws";
+
 export type FollowUpStatus = "pending" | "completed" | "rescheduled";
 export type AppointmentType = "follow_up" | "phone";
 export type FollowUpOutcome = "no_show" | "reschedule_requested" | "sale";
@@ -46,6 +48,8 @@ export type FollowUpTask = {
   status: FollowUpStatus;
   appointment_type?: AppointmentType | null;
   outcome_status?: FollowUpOutcome | null;
+  offer_bws?: number | null;
+  realized_bws?: number | null;
   notes: string;
   created_at: string;
   updated_at: string;
@@ -106,12 +110,21 @@ export function parseFollowUpInput(value: unknown) {
     typeof input.offer_subject === "string" ? input.offer_subject.trim() : "";
   const notes = typeof input.notes === "string" ? input.notes.trim() : "";
   const status = input.status ?? "pending";
+  const offer_bws = Object.hasOwn(input, "offer_bws")
+    ? parseBwsInput(input.offer_bws)
+    : undefined;
+  const realized_bws = Object.hasOwn(input, "realized_bws")
+    ? parseBwsInput(input.realized_bws)
+    : undefined;
   const start_time =
     typeof input.start_time === "string" ? input.start_time : "";
   const end_time = typeof input.end_time === "string" ? input.end_time : "";
   const start = new Date(start_time);
   const end = new Date(end_time);
   if (
+    (Object.hasOwn(input, "offer_bws") && offer_bws === undefined) ||
+    (Object.hasOwn(input, "realized_bws") && realized_bws === undefined) ||
+    (status !== "completed" && realized_bws != null) ||
     (input.appointment_type !== undefined &&
       input.appointment_type !== null &&
       input.appointment_type !== "follow_up" &&
@@ -142,6 +155,12 @@ export function parseFollowUpInput(value: unknown) {
   )
     return null;
   return {
+    ...(offer_bws === undefined ? {} : { offer_bws }),
+    ...(status !== "completed"
+      ? { realized_bws: null }
+      : realized_bws === undefined
+        ? {}
+        : { realized_bws }),
     ...(input.appointment_type === undefined
       ? {}
       : { appointment_type: input.appointment_type as AppointmentType | null }),
@@ -162,7 +181,7 @@ export function parseFollowUpInput(value: unknown) {
 
 export const FOLLOW_UP_SEARCH_PAGE_SIZE = 50;
 export const FOLLOW_UP_COLUMNS =
-  "id,owner_id,assigned_to,title,customer_name,customer_email,customer_phone,offer_subject,start_time,end_time,status,appointment_type,outcome_status,notes,created_at,updated_at";
+  "id,owner_id,assigned_to,title,customer_name,customer_email,customer_phone,offer_subject,start_time,end_time,status,appointment_type,outcome_status,offer_bws,realized_bws,notes,created_at,updated_at";
 
 function searchDate(value: string | null, nextDay = false) {
   if (value === null || value === "") return undefined;

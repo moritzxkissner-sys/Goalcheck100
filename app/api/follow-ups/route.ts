@@ -67,6 +67,8 @@ export async function POST(request: Request) {
   if (!validOrigin(request)) return offerError("Ungültige Anfrage.", 403);
   const input = parseFollowUpInput(await request.json().catch(() => null));
   if (!input) return offerError("Bitte Termin und Kundendaten prüfen.", 400);
+  if (input.status === "completed" && input.realized_bws == null)
+    return offerError("Bitte den tatsächlich realisierten BWS angeben.", 400);
   const { data, error } = await auth.db
     .from("follow_up_tasks")
     .insert({
@@ -79,7 +81,7 @@ export async function POST(request: Request) {
   if (error)
     return offerError(
       "Termin konnte nicht gespeichert werden.",
-      error.code === "42501" ? 403 : 500,
+      error.code === "42501" ? 403 : error.code === "23514" ? 400 : 500,
     );
   return Response.json({ task: data }, { status: 201, headers: offerHeaders });
 }

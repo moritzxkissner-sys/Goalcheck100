@@ -10,6 +10,8 @@ import {
 } from "react";
 import {
   CalendarDays,
+  TrendingUp,
+  CircleCheck,
   ChevronLeft,
   ChevronRight,
   Phone,
@@ -23,6 +25,7 @@ import {
   type FollowUpTask,
   type FollowUpOutcome,
 } from "@/lib/follow-ups";
+import { parseBwsInput, weeklyBwsTotals } from "@/lib/follow-up-bws";
 import styles from "./follow-up-calendar.module.css";
 import FollowUpSearch from "./follow-up-search";
 import FollowUpOutcomeCard from "./follow-up-outcome-card";
@@ -53,6 +56,8 @@ type Form = {
   customer_email: string;
   customer_phone: string;
   offer_subject: string;
+  offer_bws: string;
+  realized_bws: string;
   start_time: string;
   end_time: string;
   status: FollowUpStatus;
@@ -117,6 +122,8 @@ function emptyForm(day: string, assignedTo = ""): Form {
     customer_email: "",
     customer_phone: "",
     offer_subject: "",
+    offer_bws: "",
+    realized_bws: "",
     start_time: `${day}T09:00`,
     end_time: `${day}T09:30`,
     status: "pending",
@@ -144,7 +151,13 @@ function TypeBadge({ task }: { task: FollowUpTask }) {
   );
 }
 
-export default function FollowUpCalendar({ demo = false }: { demo?: boolean }) {
+export default function FollowUpCalendar({
+  demo = false,
+  ownerName = "",
+}: {
+  demo?: boolean;
+  ownerName?: string;
+}) {
   const [anchor, setAnchor] = useState(() => dayFormat.format(new Date()));
   const [view, setView] = useState<View>("week");
   const [typeFilter, setTypeFilter] = useState<"all" | AppointmentType>("all");
@@ -272,6 +285,12 @@ export default function FollowUpCalendar({ demo = false }: { demo?: boolean }) {
     const day = taskDay(task);
     return day >= week[0] && day <= week[6];
   });
+  const bws = weeklyBwsTotals(tasks, week[0]);
+  const firstName = ownerName.trim().split(/\s+/)[0];
+  const bwsFormat = new Intl.NumberFormat("de-DE", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
   const shown = tasks.filter(
     (task) =>
       taskDay(task).startsWith(month) &&
@@ -309,6 +328,14 @@ export default function FollowUpCalendar({ demo = false }: { demo?: boolean }) {
       customer_email: task.customer_email ?? "",
       customer_phone: task.customer_phone ?? "",
       offer_subject: task.offer_subject,
+      offer_bws:
+        task.offer_bws == null ? "" : String(task.offer_bws).replace(".", ","),
+      realized_bws:
+        task.realized_bws == null
+          ? task.status === "completed"
+            ? "0"
+            : ""
+          : String(task.realized_bws).replace(".", ","),
       start_time: isoToBerlinLocal(task.start_time),
       end_time: isoToBerlinLocal(task.end_time),
       status: task.status,
@@ -342,6 +369,30 @@ export default function FollowUpCalendar({ demo = false }: { demo?: boolean }) {
       );
       return;
     }
+    const offerBws = parseBwsInput(form.offer_bws);
+    const realizedBws =
+      form.status === "completed" ? parseBwsInput(form.realized_bws) : null;
+    if (
+      offerBws === undefined ||
+      realizedBws === undefined ||
+      (form.status === "completed" && realizedBws === null)
+    ) {
+      setError(
+        "Bitte gültige BWS-Werte eingeben. Beim Abschluss ist der tatsächlich realisierte Wert erforderlich; 0 ist erlaubt.",
+      );
+      return;
+    }
+    if (
+      editor !== "new" &&
+      editor.status !== "completed" &&
+      form.status === "completed" &&
+      offerBws !== (editor.offer_bws ?? null)
+    ) {
+      setError(
+        "Bitte das geänderte Angebot zuerst mit Status Offen speichern und danach abschließen.",
+      );
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -354,6 +405,8 @@ export default function FollowUpCalendar({ demo = false }: { demo?: boolean }) {
           body: JSON.stringify({
             ...form,
             appointment_type: form.appointment_type || null,
+            offer_bws: offerBws,
+            realized_bws: realizedBws,
             start_time: start,
             end_time: end,
           }),
@@ -431,6 +484,8 @@ export default function FollowUpCalendar({ demo = false }: { demo?: boolean }) {
       setTasks((current) =>
         current.map((item) => (item.id === task.id ? body.task : item)),
       );
+      if (editor && editor !== "new" && editor.id === task.id)
+        setEditor(body.task);
       setRevision((value) => value + 1);
       setNotice(
         outcome === null
@@ -464,25 +519,35 @@ export default function FollowUpCalendar({ demo = false }: { demo?: boolean }) {
 
   return (
     <div className={styles.workspace}>
-      <FollowUpSearch
-        demo={demo}
-        revision={revision}
-        onSelect={(task) => {
-          setAnchor(taskDay(task));
-          setView("week");
-          setTypeFilter("all");
-          openEdit(task);
-        }}
-      />
-
+      <div className={styles.greeting}>
+        <h2>{firstName ? `Hey ${firstName},` : "Hey,"}</h2>
+        <p>So sieht deine Saleswoche aus.</p>
+      </div>
       <section className={styles.intro}>
         <div>
-          <span className={styles.eyebrow}>NACHFASSAKTIONEN</span>
           <h2>Follow-up-Kalender</h2>
           <p>
-            Kundentermine und Wiedervorlagen direkt planen – ohne ein Angebot
-            anzulegen.
+            KW {calendarWeek(anchor)} · {dateTitle(week[0])} –{" "}
+            {dateTitle(week[6])}
           </p>
+        </div>
+        <div className={styles.bwsCards} aria-busy={loading}>
+          <div className={styles.bwsCard} data-kind="possible">
+            <span>
+              <TrendingUp size={15} aria-hidden="true" /> Mögliche BWS
+            </span>
+            <strong data-testid="calendar-possible-bws">
+              {loading || error ? "—" : bwsFormat.format(bws.possible)}
+            </strong>
+          </div>
+          <div className={styles.bwsCard} data-kind="realized">
+            <span>
+              <CircleCheck size={15} aria-hidden="true" /> BWS umgesetzt
+            </span>
+            <strong data-testid="calendar-realized-bws">
+              {loading || error ? "—" : bwsFormat.format(bws.realized)}
+            </strong>
+          </div>
         </div>
         <button
           className={styles.primary}
@@ -493,52 +558,49 @@ export default function FollowUpCalendar({ demo = false }: { demo?: boolean }) {
         </button>
       </section>
       <section className={styles.weekSummary} aria-label="Wochenübersicht">
-        <div className={styles.summaryHeading}>
-          <strong>Wochenübersicht · KW {calendarWeek(anchor)}</strong>
-          <span>
-            {dateTitle(week[0])} – {dateTitle(week[6])} · Montag bis Sonntag
-          </span>
-        </div>
         <div className={styles.statCards} aria-busy={loading}>
           <div className={styles.statCard}>
-            <CalendarDays size={20} aria-hidden="true" />
-            <div>
-              <strong>{loading ? "…" : weekTasks.length}</strong>
-              <span>Termine gesamt</span>
-            </div>
+            <CalendarDays size={16} aria-hidden="true" />
+            <strong>{loading ? "…" : weekTasks.length}</strong>
+            <span>Termine gesamt</span>
           </div>
           <div className={styles.statCard} data-type="follow_up">
-            <CalendarDays size={20} aria-hidden="true" />
-            <div>
-              <strong>
-                {loading
-                  ? "…"
-                  : weekTasks.filter(
-                      (task) => task.appointment_type === "follow_up",
-                    ).length}
-              </strong>
-              <span>Follow-ups</span>
-            </div>
+            <CalendarDays size={16} aria-hidden="true" />
+            <strong>
+              {loading
+                ? "…"
+                : weekTasks.filter(
+                    (task) => task.appointment_type === "follow_up",
+                  ).length}
+            </strong>
+            <span>Follow-ups</span>
           </div>
           <div className={styles.statCard} data-type="phone">
-            <Phone size={20} aria-hidden="true" />
-            <div>
-              <strong>
-                {loading
-                  ? "…"
-                  : weekTasks.filter(
-                      (task) => task.appointment_type === "phone",
-                    ).length}
-              </strong>
-              <span>Telefontermine</span>
-            </div>
+            <Phone size={16} aria-hidden="true" />
+            <strong>
+              {loading
+                ? "…"
+                : weekTasks.filter((task) => task.appointment_type === "phone")
+                    .length}
+            </strong>
+            <span>Telefontermine</span>
           </div>
         </div>
         <p>
-          Alle Termine der gewählten Woche, unabhängig von Suche und
-          Terminart-Filter. Termine ohne Terminart zählen zur Gesamtzahl.
+          Montag bis Sonntag · BWS und Zählungen unabhängig von Suche und
+          Terminart-Filter.
         </p>
       </section>
+      <FollowUpSearch
+        demo={demo}
+        revision={revision}
+        onSelect={(task) => {
+          setAnchor(taskDay(task));
+          setView("week");
+          setTypeFilter("all");
+          openEdit(task);
+        }}
+      />
       {demo && (
         <p className={styles.info}>
           Im Demo-Modus sind keine Termine hinterlegt. Melde dich an, um deine
@@ -635,7 +697,7 @@ export default function FollowUpCalendar({ demo = false }: { demo?: boolean }) {
             <div className={styles.weekScroll}>
               <div
                 className={styles.weekGrid}
-                style={{ gridTemplateColumns: `62px ${weekColumns.join(" ")}` }}
+                style={{ gridTemplateColumns: `48px ${weekColumns.join(" ")}` }}
               >
                 <div className={styles.corner}>Uhrzeit</div>
                 {week.map((day) => (
@@ -705,7 +767,31 @@ export default function FollowUpCalendar({ demo = false }: { demo?: boolean }) {
                           onClick={() => openEdit(task)}
                         >
                           <span className={styles.eventHeading}>
-                            <TypeBadge task={task} />
+                            {task.appointment_type === "phone" ? (
+                              <Phone
+                                size={12}
+                                role="img"
+                                aria-label="Telefontermin"
+                              >
+                                <title>Telefontermin</title>
+                              </Phone>
+                            ) : (
+                              <CalendarDays
+                                size={12}
+                                role="img"
+                                aria-label={
+                                  task.appointment_type === "follow_up"
+                                    ? "Follow-up"
+                                    : "Ohne Terminart"
+                                }
+                              >
+                                <title>
+                                  {task.appointment_type === "follow_up"
+                                    ? "Follow-up"
+                                    : "Ohne Terminart"}
+                                </title>
+                              </CalendarDays>
+                            )}
                             <strong>
                               {timeTitle.format(new Date(task.start_time))}–
                               {timeTitle.format(new Date(task.end_time))}
@@ -713,9 +799,11 @@ export default function FollowUpCalendar({ demo = false }: { demo?: boolean }) {
                           </span>
                           <span>{task.customer_name}</span>
                           <small>{task.offer_subject}</small>
-                          <small className={styles.eventStatus}>
-                            {statusName[task.status]}
-                          </small>
+                          {task.status !== "pending" && (
+                            <small className={styles.eventStatus}>
+                              {statusName[task.status]}
+                            </small>
+                          )}
                         </FollowUpOutcomeCard>
                       ))}
                     </div>
@@ -922,6 +1010,24 @@ export default function FollowUpCalendar({ demo = false }: { demo?: boolean }) {
                   placeholder="z. B. Rechtsschutz-Angebot besprechen"
                 />
               </label>
+              <label>
+                Angebotswert BWS <span>(optional)</span>
+                <input
+                  inputMode="decimal"
+                  placeholder="z. B. 350,00"
+                  value={form.offer_bws}
+                  readOnly={editor !== "new" && editor.status === "completed"}
+                  onChange={(event) =>
+                    setForm({ ...form, offer_bws: event.target.value })
+                  }
+                />
+                {editor !== "new" && editor.status === "completed" && (
+                  <span>
+                    Der ursprüngliche Angebotswert bleibt beim Abschluss
+                    erhalten.
+                  </span>
+                )}
+              </label>
               <div className={styles.formTwo}>
                 <label>
                   Kunden-E-Mail <span>(optional)</span>
@@ -1030,6 +1136,10 @@ export default function FollowUpCalendar({ demo = false }: { demo?: boolean }) {
                     setForm({
                       ...form,
                       status: event.target.value as FollowUpStatus,
+                      realized_bws:
+                        event.target.value === "completed"
+                          ? form.realized_bws || form.offer_bws || "0"
+                          : "",
                     })
                   }
                 >
@@ -1038,6 +1148,39 @@ export default function FollowUpCalendar({ demo = false }: { demo?: boolean }) {
                   <option value="completed">Erledigt</option>
                 </select>
               </label>
+              {form.status === "completed" && (
+                <label>
+                  Tatsächlich realisierte BWS
+                  <input
+                    required
+                    inputMode="decimal"
+                    placeholder="z. B. 350,00"
+                    value={form.realized_bws}
+                    onChange={(event) =>
+                      setForm({ ...form, realized_bws: event.target.value })
+                    }
+                  />
+                  <span>Angebotswert als Vorschlag · 0 ist erlaubt.</span>
+                </label>
+              )}
+              {editor !== "new" && (
+                <fieldset className={styles.dateTimeGroup}>
+                  <legend>Terminergebnis</legend>
+                  <FollowUpOutcomeCard
+                    task={editor}
+                    actionsOnly
+                    className=""
+                    onClick={() => {}}
+                    onOutcome={changeOutcome}
+                    disabled={
+                      demo || loading || busy || outcomePending !== null
+                    }
+                    pending={outcomePending === editor.id}
+                  >
+                    {null}
+                  </FollowUpOutcomeCard>
+                </fieldset>
+              )}
               <label>
                 Notizen <span>(optional)</span>
                 <textarea

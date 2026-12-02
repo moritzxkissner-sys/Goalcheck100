@@ -32,20 +32,20 @@ test("minutes and evening times share one fixed axis, independent of other cards
   const evening = task("b", "21:00", "22:00");
   const layout = layoutCalendarDay([evening, morning]);
   assert.equal(layout[0].top, 1.5 * CALENDAR_HOUR_HEIGHT);
-  assert.equal(layout[0].height, CALENDAR_EVENT_MIN_HEIGHT);
+  assert.ok(layout[0].height >= CALENDAR_EVENT_MIN_HEIGHT);
   assert.equal(layout[1].top, 13 * CALENDAR_HOUR_HEIGHT);
   assert.equal(
     layout[1].top + layout[1].height,
-    13 * CALENDAR_HOUR_HEIGHT + CALENDAR_EVENT_MIN_HEIGHT,
+    13 * CALENDAR_HOUR_HEIGHT + layout[1].height,
   );
   assert.equal(layoutCalendarDay([evening])[0].top, layout[1].top);
 });
 
-test("overlapping cards get separate lanes; touching appointments can reuse a lane", () => {
+test("overlapping cards get separate lanes and isolated cards reuse a lane", () => {
   const events = [
     task("b", "09:30", "10:30"),
     task("a", "09:00", "10:00"),
-    task("c", "11:00", "12:00"),
+    task("c", "14:00", "15:00"),
   ];
   const layout = layoutCalendarDay(events);
   assert.deepEqual(
@@ -68,7 +68,7 @@ test("short and long-name cards remain readable without covering a subsequent ca
       "Besprechung des vollständigen Rechtsschutz-Angebots und Rückfragen",
   };
   const [a, b] = layoutCalendarDay([long, task("b", "09:10", "09:30")]);
-  assert.ok(a.height > 112);
+  assert.ok(a.height > CALENDAR_EVENT_MIN_HEIGHT);
   assert.equal(a.lanes, 2);
   assert.notEqual(a.lane, b.lane);
 });

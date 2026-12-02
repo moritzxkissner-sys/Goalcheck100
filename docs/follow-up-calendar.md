@@ -6,7 +6,7 @@ Terminkarten bieten zusätzlich die unabhängig gespeicherten Ergebnisse
 Ergebnis möglich; erneutes Anklicken entfernt es. Der partielle PATCH überträgt
 nur `outcome_status`, niemals Terminzeiten oder den bisherigen Bearbeitungsstatus.
 Eine Verschiebungsanfrage verschiebt keinen Termin und Sale bucht keine BWS.
-Die Aktionsfläche ist in der Kollisionsberechnung der Wochenansicht berücksichtigt.
+Die Ergebnisaktionen sind im Bearbeitungsdialog unter „Terminergebnis“ erreichbar.
 Die Wochenübersicht bezieht sich auf Montag bis Sonntag der ausgewählten Woche
 (Europe/Berlin). Sie zählt sämtliche zugänglichen Termine, unabhängig von Suche
 und Terminartfilter. Follow-ups sind grün, Telefontermine gelb; bestehende Termine
@@ -43,10 +43,44 @@ Zeitdarstellung und Anfrage-Reihenfolge).
 
 Kompakte Darstellung (16.11.2026): Der Kalender wird gemeinsam für alle Konten
 im Angebotsmanager eingebunden, einschließlich Steven. Er ist kein eigener
-Bestandteil der Übersichtsseite. Die Darstellung ist auf 1.120 px Breite begrenzt.
-Die Wochenansicht zeigt höchstens 420 px Höhe (Smartphone: 360 px) und bleibt
+Bestandteil der Übersichtsseite. Die Darstellung ist seit dem 02.12.2026 auf
+1.440 px Breite begrenzt. Die Wochenansicht zeigt höchstens 70 vh beziehungsweise
+700 px Höhe (Smartphone: 65 vh) und bleibt
 für sämtliche Stunden vertikal sowie für weitere Tage horizontal scrollbar.
-Das Stundenraster beträgt 120 px; Terminflächen berücksichtigen weiterhin lange
-Kundennamen und Ergebnisaktionen bei der Kollisionsberechnung. Monats- und
+Das Stundenraster beträgt seit dem 02.12.2026 44 px; Terminflächen berücksichtigen
+weiterhin lange Kundennamen und Ergebnisstatus bei der Kollisionsberechnung. Monats- und
 Listenansichten sind ebenfalls in der Höhe begrenzt. Persönliche Einstellungen,
 Termindaten, Zugriffsrechte und ereignisgesteuerte Aktualisierung bleiben erhalten.
+
+BWS-Tracking (02.12.2026): `offer_bws` speichert den optionalen ursprünglichen
+Angebotswert, `realized_bws` den tatsächlichen Abschlusswert. Beide sind
+`numeric(12,2)`, nicht negativ und höchstens 999.999.999 BWS. Deutsche Eingaben
+wie `1.250,50` werden vor dem Speichern validiert. Bestehende NULL-Werte zählen
+als 0; Bestandsdaten werden nicht nachträglich umgeschrieben.
+
+Die beiden KPI-Kacheln verwenden sämtliche bereits geladenen, autorisierten
+Termine der ausgewählten Berliner Montag-bis-Sonntag-Woche, zugeordnet nach
+Terminbeginn. Suche und Terminartfilter beeinflussen diese Summen nicht.
+Offene und verschobene Termine liefern ihre ursprünglichen BWS zu „Mögliche
+BWS“, erledigte Termine ausschließlich ihre tatsächlichen BWS zu „BWS umgesetzt“.
+Es gibt keine zusätzliche Summenabfrage, gespeicherte Summe oder automatische
+Buchung in `sales_entries`.
+
+Im Bearbeitungsdialog fragt Status „Erledigt“ den tatsächlichen Wert ab und
+schlägt den Angebotswert vor. 0 BWS ist zulässig. Beim Abschluss, bei Änderungen
+eines abgeschlossenen Termins und beim Wiederöffnen bleibt der ursprüngliche
+Angebotswert unverändert. Ein Angebotswert muss deshalb vor dem Abschluss
+gespeichert werden. Nach Wiederöffnung kann er erneut separat bearbeitet werden.
+Wiederöffnen entfernt den tatsächlichen Wert und stellt die möglichen BWS wieder
+her. Die Summen werden aus dem aktuellen Zustand statt aus Buchungsdifferenzen
+berechnet und können deshalb nicht durch wiederholtes Abschließen doppelt zählen.
+
+Vor Freischaltung `20261202150441_follow_up_bws.sql` anwenden. Die additive
+Migration ergänzt Spalten, Werteprüfungen und einen Trigger für atomare
+Abschlussübergänge. Bestehende RLS-Policies und Tabellenrechte bleiben erhalten.
+Die neue Triggerfunktion erhält keine direkt ausführbaren Clientrechte.
+
+Gezielte BWS-Prüfungen: `tests/follow-up-bws.test.ts` (Parser, Wochen-/Jahres-/
+Zeitwechsel, Abschlussinvarianten und Datenbankmigration) sowie
+`tests/e2e/follow-up-bws.spec.ts` (Desktop/Smartphone, CRUD, Abschluss/Wiederöffnung,
+Filterunabhängigkeit und Laden gespeicherter Werte über die API-Testdatenhaltung).

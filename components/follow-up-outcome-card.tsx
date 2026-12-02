@@ -34,6 +34,7 @@ export default function FollowUpOutcomeCard({
   disabled,
   pending,
   list = false,
+  actionsOnly = false,
 }: {
   task: FollowUpTask;
   children: ReactNode;
@@ -45,6 +46,7 @@ export default function FollowUpOutcomeCard({
   disabled: boolean;
   pending: boolean;
   list?: boolean;
+  actionsOnly?: boolean;
 }) {
   const result = outcomes.find(
     (outcome) => outcome.value === task.outcome_status,
@@ -58,48 +60,57 @@ export default function FollowUpOutcomeCard({
       data-outcome={task.outcome_status ?? "none"}
       data-type={task.appointment_type ?? "unknown"}
     >
-      <button
-        type="button"
-        data-status={task.status}
-        data-type={task.appointment_type ?? "unknown"}
-        className={className}
-        title={title}
-        onClick={onClick}
-      >
-        {children}
-      </button>
-      <div className={styles.outcomeFooter} aria-busy={pending}>
-        <span className={styles.outcomeLabel}>
-          {pending
-            ? "Ergebnis wird gespeichert …"
-            : result
-              ? `Ergebnis: ${result.name}`
-              : "Kein Ergebnisstatus"}
-        </span>
-        <div className={styles.outcomeActions}>
-          {outcomes.map(({ value, label, short, Icon }) => {
-            const selected = task.outcome_status === value;
-            return (
-              <button
-                key={value}
-                type="button"
-                data-outcome={value}
-                aria-label={label}
-                aria-pressed={selected}
-                title={
-                  selected ? `${label} – erneut klicken zum Entfernen` : label
-                }
-                disabled={disabled || pending}
-                onClick={() => onOutcome(task, selected ? null : value)}
-              >
-                <Icon size={13} aria-hidden="true" />
-                <span className={styles.outcomeShort}>{short}</span>
-                <span className={styles.outcomeFull}>{label}</span>
-              </button>
-            );
-          })}
+      {!actionsOnly && (
+        <button
+          type="button"
+          data-status={task.status}
+          data-type={task.appointment_type ?? "unknown"}
+          className={className}
+          title={title}
+          onClick={onClick}
+        >
+          {children}
+          {result && (
+            <small className={styles.eventStatus}>
+              Ergebnis: {result.name}
+            </small>
+          )}
+        </button>
+      )}
+      {actionsOnly && (
+        <div className={styles.outcomeFooter} aria-busy={pending}>
+          <span className={styles.outcomeLabel}>
+            {pending
+              ? "Ergebnis wird gespeichert …"
+              : result
+                ? `Ergebnis: ${result.name}`
+                : "Kein Ergebnisstatus"}
+          </span>
+          <div className={styles.outcomeActions}>
+            {outcomes.map(({ value, label, short, Icon }) => {
+              const selected = task.outcome_status === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  data-outcome={value}
+                  aria-label={label}
+                  aria-pressed={selected}
+                  title={
+                    selected ? `${label} – erneut klicken zum Entfernen` : label
+                  }
+                  disabled={disabled || pending}
+                  onClick={() => onOutcome(task, selected ? null : value)}
+                >
+                  <Icon size={13} aria-hidden="true" />
+                  <span className={styles.outcomeShort}>{short}</span>
+                  <span className={styles.outcomeFull}>{label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
